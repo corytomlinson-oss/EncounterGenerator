@@ -195,12 +195,25 @@ def generate_encounter(
     if not pool:
         return None
 
-    if encounter_type == "single":
-        best = _pick_closest(pool, target_xp)
-        selected = [best] * num
-    else:
-        selected = _pick_mixed(pool, target_xp, num)
+    diff_order = ["trivial", "easy", "medium", "hard", "deadly"]
+    target_idx = diff_order.index(diff) if diff in diff_order else 2
 
+    best_selected, best_score = None, 99
+    for _ in range(12):
+        if encounter_type == "single":
+            candidate = [_pick_closest(pool, target_xp)] * num
+        else:
+            candidate = _pick_mixed(pool, target_xp, num)
+        c_raw = sum(m.xp for m in candidate)
+        c_adj = int(c_raw * get_multiplier(len(candidate)))
+        c_actual = get_actual_difficulty(c_adj, level, size)
+        score = abs(diff_order.index(c_actual) - target_idx)
+        if score < best_score:
+            best_selected, best_score = candidate, score
+            if score == 0:
+                break
+
+    selected = best_selected
     raw_xp = sum(m.xp for m in selected)
     adj_xp = int(raw_xp * get_multiplier(len(selected)))
     actual = get_actual_difficulty(adj_xp, level, size)

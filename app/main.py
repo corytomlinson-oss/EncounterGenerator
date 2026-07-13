@@ -1,6 +1,6 @@
 import json
-from fastapi import FastAPI, Request, Form, Depends
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request, Form, Depends, Query
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,38 @@ def startup():
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
     return templates.TemplateResponse(request, "index.html")
+
+
+@app.get("/api/encounter")
+def api_encounter(
+    party_level: int = Query(1, ge=1, le=20),
+    party_size: int = Query(4, ge=1, le=10),
+    difficulty: str = Query("medium"),
+    num_creatures: int = Query(3, ge=1, le=15),
+    encounter_type: str = Query("mixed"),
+    environment: str = Query("dungeon"),
+    db: Session = Depends(get_db),
+):
+    result = generate_encounter(
+        party_level=party_level, party_size=party_size,
+        difficulty=difficulty, num_creatures=num_creatures,
+        encounter_type=encounter_type, environment=environment, db=db,
+    )
+    if not result:
+        return JSONResponse({"error": "No monsters found for those filters"}, status_code=404)
+    return {
+        "difficulty": result["difficulty"],
+        "difficulty_label": result["difficulty_label"],
+        "adjusted_xp": result["adjusted_xp"],
+        "raw_xp": result["raw_xp"],
+        "tokens": [
+            {
+                "name": m.name, "cr": m.cr, "cr_display": m.cr_display,
+                "hp": m.hp, "ac": m.ac, "type": m.type, "xp": m.xp,
+            }
+            for m in result["monsters"]
+        ],
+    }
 
 
 @app.post("/generate", response_class=HTMLResponse)
